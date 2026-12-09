@@ -27,6 +27,19 @@
 .cb-page .browser-home{overflow:auto}
 .cb-page .browser-home form{width:min(440px,100%);margin:auto}
 
+
+.remote-launch{position:absolute;top:55px;left:32px;background:var(--surface);color:var(--accent);padding:9px 15px;border-radius:20px;text-decoration:none;z-index:2;font-weight:600;box-shadow:0 2px 12px #182b4f1a}
+body.remote-mode{background:var(--surface)}body.remote-mode .desktop{inset:0}body.remote-mode .wall-art,body.remote-mode .desktop-label,body.remote-mode .remote-launch,body.remote-mode .shelf{display:none}
+body.remote-mode #chatEdge{bottom:0}
+.remote-shell{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface)}
+.remote-bar{display:flex;align-items:center;gap:8px;padding:8px 36px 8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel)}
+.remote-bar strong{flex:1;min-width:150px}.remote-bar a{color:var(--accent);padding:8px;text-decoration:none}
+.remote-content{flex:1;min-height:0;display:flex;flex-direction:column}
+.remote-content iframe{width:100%;flex:1;min-height:0;border:0;background:#111}
+.remote-setup{max-width:630px;margin:auto;padding:24px;overflow:auto;line-height:1.6}
+.remote-setup h1{font-size:30px;line-height:1.2}.remote-setup input{width:100%;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);margin:8px 0 12px}
+.remote-setup a{color:var(--accent)}.remote-state{font-size:12px;color:var(--muted)}
+
 </style></head><body><main id="desktop" class="desktop"><div class="wall-art"></div><div class="desktop-label">Cloudbook <span>OS · Web desktop</span></div></main><footer class="shelf"><button class="launcher-button" id="launcherButton" title="Launcher" aria-label="Launcher"></button><div class="shelf-center" id="shelfApps"></div><button class="tray" id="trayButton" aria-label="Quick settings"><span id="miniDate" class="date-mini"></span><span id="clock"></span><span class="tray-icons" id="trayIcons"></span></button></footer><section class="panel launcher" id="launcher"><div class="search" id="launcherSearchWrap"><input id="launcherSearch" placeholder="Search your apps or the web" aria-label="Search apps"></div><div class="panel-title">All apps</div><div class="apps" id="appGrid"></div></section><section class="panel quick" id="quick"></section><div class="context" id="context"><button data-app="settings">Wallpaper & style</button><button id="fullScreen">Toggle full screen</button><button data-app="chat">Open ChatGPT</button></div><div class="chat-edge" id="chatEdge"></div><button class="chat-tab" id="chatTab" title="ChatGPT" aria-label="Open ChatGPT sidebar"></button><aside class="chat-sidebar" id="chatSidebar" aria-label="ChatGPT sidebar" aria-hidden="true" inert><header class="chat-header" id="chatHeader"></header><div class="chat-scroll" id="chatScroll"></div><div class="chat-composer"><form id="chatForm"><textarea id="chatInput" rows="1" placeholder="Message ChatGPT…" aria-label="Message ChatGPT"></textarea><button class="send" id="sendChat" aria-label="Send message"></button></form><div class="chat-caption" id="chatCaption"></div></div></aside><div class="toast" id="toast" role="status"></div><div class="brightness" id="brightness"></div><script>
 'use strict';
 const $=s=>document.querySelector(s), el=(tag,cl,txt)=>{const e=document.createElement(tag);if(cl)e.className=cl;if(txt!==undefined)e.textContent=txt;return e};
@@ -106,4 +119,28 @@ function officialChat(promptText=''){const url='https://chatgpt.com/'+(promptTex
 function configureChat(){showChat(true);const s=$('#chatScroll');s.replaceChildren();const h=el('h2','','ChatGPT connection');s.append(h,el('p','','To chat directly in this sidebar, connect a secure AI backend. Never put an OpenAI API key into this website.'));const label=el('label','','Backend URL');const inp=el('input');inp.type='url';inp.placeholder='https://your-server.example/chat';inp.value=endpoint;inp.style.cssText='background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:12px;width:100%';label.append(inp);s.append(label,button('Save connection',()=>{const raw=inp.value.trim();try{if(raw){const u=new URL(raw);if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))throw Error('Use HTTPS');if(u.username||u.password)throw Error('Credentials are not allowed in URLs');endpoint=u.href}else endpoint='';store.set('endpoint',endpoint);renderChat();toast('Connection settings saved')}catch{toast('Enter a valid HTTPS backend URL.')}}),button('Back to chat',renderChat),el('p','chat-caption','Without a backend, messages open the real ChatGPT website in a separate browser window.'))}
 function renderChat(){const s=$('#chatScroll');s.replaceChildren();$('#sendChat').disabled=pending;$('#chatCaption').textContent=endpoint?'Connected to configured AI endpoint · Verify important answers.':'Official ChatGPT opens in a separate window · No API key needed.';if(!messages.length){const welcome=el('div','chat-welcome');welcome.innerHTML=icon('chat');welcome.append(el('h2','','How can I help you?'),el('p','',endpoint?'Ask anything using your connected AI server.':'Open the real ChatGPT, or connect an AI server for messages right here.'));const links=el('div','chat-links');links.append(button('Open ChatGPT ↗',()=>officialChat(),''),button('Connect AI',configureChat,''));welcome.append(links);s.append(welcome)}else messages.forEach(m=>s.append(el('div','chat-bubble '+m.role,m.content)));if(pending)s.append(el('div','chat-bubble assistant','Thinking…'));s.scrollTop=s.scrollHeight}
 renderChat();$('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}});$('#chatForm').onsubmit=async e=>{e.preventDefault();const input=$('#chatInput'),t=input.value.trim();if(!t||pending)return;pinned=true;showChat(true);if(!endpoint){officialChat(t);input.value='';return}messages.push({role:'user',content:t});input.value='';pending=true;const epoch=chatEpoch;renderChat();const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:messages.slice(-20)}),signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();const answer=j.reply??j.output_text??j.choices?.[0]?.message?.content;if(typeof answer!=='string')throw Error('Unexpected response');if(epoch===chatEpoch)messages.push({role:'assistant',content:answer})}catch(err){if(epoch===chatEpoch)messages.push({role:'assistant',content:'Connection failed: '+err.message+'. Check your backend URL, access permissions and CORS settings.'})}finally{clearTimeout(timer);if(epoch===chatEpoch){pending=false;renderChat()}}};
+
+function initRemoteDesktop(){
+ const link=el('a','remote-launch','Real ChromiumOS · Remote desktop');link.href='?remote=1';$('#desktop').append(link);
+ if(new URLSearchParams(location.search).get('remote')!=='1')return;
+ document.body.classList.add('remote-mode');
+ const shell=el('section','remote-shell'),bar=el('header','remote-bar'),body=el('div','remote-content'),state=el('span','remote-state','Not connected');
+ const back=el('a','','Web demo');back.href=location.pathname;
+ bar.append(el('strong','','Cloudbook · Real ChromiumOS connection'),state,button('Connect',setup),button('Disconnect',setup),button('Full screen',fullscreen),button('ChatGPT',()=>showChat(true)),back);
+ shell.append(bar,body);$('#desktop').append(shell);
+ function setup(){
+  state.textContent='Not connected';body.replaceChildren();
+  const form=el('form','remote-setup');form.append(el('h1','','Connect to a real virtual computer'),el('p','','This mode displays a real ChromiumOS session running on your own Linux host. It does not simulate an operating system. Set up an authenticated HTTPS noVNC server before connecting.'));
+  const label=el('label','','Private noVNC page URL'),input=el('input');input.type='url';input.required=true;input.placeholder='https://desktop.example.com/vnc.html';input.autocomplete='off';input.value=store.get('remoteDesktopURL','');label.append(input);
+  const submit=el('button','pill','Connect remote desktop');submit.type='submit';
+  const guide=el('a','','Server setup instructions');guide.href='https://github.com/levidegrote/cloudbook-os/blob/main/REMOTE-SETUP.md';guide.target='_blank';guide.rel='noopener noreferrer';
+  const err=el('p','remote-state','');err.setAttribute('role','alert');
+  form.append(label,submit,err,el('p','','Only use a server you own or trust. Never put credentials, passwords or access tokens in this URL.'),guide);
+  form.onsubmit=e=>{e.preventDefault();let u;try{u=new URL(input.value.trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.origin===location.origin)throw Error()}catch{err.textContent='Enter an HTTPS noVNC page URL without credentials, query parameters or fragments.';return}store.set('remoteDesktopURL',u.href);u.hash='autoconnect=1&resize=scale&reconnect=0';const frame=el('iframe');frame.title='Remote ChromiumOS desktop';frame.referrerPolicy='no-referrer';frame.allow='fullscreen';frame.src=u.href;body.replaceChildren(frame);state.textContent='Remote viewer loaded — sign in on your server if requested.';};
+  body.append(form);
+ }
+ setup();
+}
+initRemoteDesktop();
+
 </script></body></html>
