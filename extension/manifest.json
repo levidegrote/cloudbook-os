@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Cloudbook Browser Compatibility",
+  "version": "1.0.0",
+  "description": "Open real browser tabs with optional ChromeOS user-agent compatibility testing.",
+  "permissions": [
+    "debugger",
+    "sidePanel"
+  ],
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Cloudbook Browser",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  }
+}
