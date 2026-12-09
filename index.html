@@ -142,5 +142,6 @@ function initRemoteDesktop(){
  setup();
 }
 initRemoteDesktop();
+if(!document.body.classList.contains('remote-mode')){const extensionLink=el('a','remote-launch','Real web browser extension');extensionLink.style.top='98px';extensionLink.href='https://github.com/levidegrote/cloudbook-os/tree/main/extension';extensionLink.target='_blank';extensionLink.rel='noopener noreferrer';$('#desktop').append(extensionLink);}
 
 </script></body></html>
